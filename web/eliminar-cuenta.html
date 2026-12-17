@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eliminar mi cuenta · Horario Escolar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="estilo.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+<main>
+  <p><a href="./">← Horario Escolar</a></p>
+  <h1>Eliminar mi cuenta</h1>
+  <p>Al eliminar tu cuenta se borran de inmediato tu perfil, tus clases inscritas y los teléfonos registrados para notificaciones.
+     Las asistencias y avisos de un maestro se conservan como registro de la escuela, pero sin su nombre.
+     <strong>No se puede deshacer.</strong></p>
+  <p class="soft">También puedes hacerlo desde la app: menú de tu cuenta → Eliminar mi cuenta.</p>
+
+  <form class="card" id="form">
+    <label>Correo institucional<input id="email" type="email" required autocomplete="username" placeholder="tucorreo@tlajomulco.tecnm.mx"></label>
+    <label>Contraseña<input id="password" type="password" required autocomplete="current-password"></label>
+    <button class="btn danger" id="boton">Eliminar mi cuenta</button>
+    <p class="msg" id="msg" role="status"></p>
+  </form>
+
+  <footer>
+    <a href="privacidad.html">Aviso de privacidad</a>
+    <span>¿Olvidaste tu contraseña? Recupérala desde la app y vuelve aquí.</span>
+  </footer>
+</main>
+
+<script>
+// Supabase > Project Settings > API (los mismos que en las apps; configurar.sh los cambia).
+const SUPABASE_URL = "https://TU-PROYECTO.supabase.co";
+const SUPABASE_KEY = "TU-ANON-KEY";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
+const $ = (s) => document.querySelector(s);
+
+function show(text, ok) {
+  $("#msg").textContent = text;
+  $("#msg").className = "msg " + (ok ? "ok" : "error");
+}
+
+$("#form").onsubmit = async (e) => {
+  e.preventDefault();
+  if (!confirm("¿Seguro que quieres eliminar tu cuenta? No se puede deshacer.")) return;
+  $("#boton").disabled = true;
+  try {
+    const { error: entrar } = await sb.auth.signInWithPassword({ email: $("#email").value.trim().toLowerCase(), password: $("#password").value });
+    if (entrar) throw new Error(entrar.message === "Invalid login credentials" ? "Correo o contraseña incorrectos." : entrar.message);
+    const { error } = await sb.rpc("borrar_mi_cuenta");
+    if (error) throw new Error(error.message);
+    $("#form").reset();
+    show("Tu cuenta se eliminó. Ya puedes desinstalar la app.", true);
+  } catch (err) {
+    show(err.message, false);
+  } finally {
+    $("#boton").disabled = false;
+  }
+};
+</script>
+</body>
+</html>

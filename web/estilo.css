@@ -1,0 +1,41 @@
+/* "Papel y pizarrón": los mismos colores que las apps y el panel. */
+:root {
+  --paper: #f3f6f4; --card: #ffffff; --raised: #e7edea; --ink: #1d2925; --soft: #56665f; --line: #dce3df;
+  --primary: #2d6a5a; --on-primary: #ffffff; --pencil: #e2b13c; --danger: #b9483a;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #141b18; --card: #1e2723; --raised: #28332e; --ink: #e2e9e5; --soft: #9fb0a8; --line: #33403a;
+          --primary: #7fc6b0; --on-primary: #0f1f1a; --pencil: #e8be57; --danger: #e58c7c; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 17px/1.6 Nunito, system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--paper); color: var(--ink); }
+main { max-width: 760px; margin: 0 auto; padding: 32px 20px 56px; }
+h1 { font-size: clamp(30px, 6vw, 42px); line-height: 1.15; margin: 0 0 12px; font-weight: 800; }
+h2 { font-size: 22px; margin: 36px 0 10px; font-weight: 800; }
+h3 { font-size: 17px; margin: 22px 0 6px; font-weight: 800; }
+p, li { color: var(--ink); }
+.soft { color: var(--soft); }
+a { color: var(--primary); font-weight: 700; }
+.mark { width: 64px; height: 64px; border-radius: 18px; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; margin-bottom: 20px; }
+.card { background: var(--card); border-radius: 20px; padding: 22px; margin: 18px 0; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 12px 22px;
+       border-radius: 14px; border: 0; background: var(--primary); color: var(--on-primary); font: inherit; font-weight: 800;
+       text-decoration: none; cursor: pointer; }
+.btn:hover { opacity: .92; }
+.btn.danger { background: var(--danger); color: #fff; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.pill { display: inline-block; background: var(--raised); border-radius: 99px; padding: 3px 12px; font-size: 14px; font-weight: 700; color: var(--soft); }
+ul.features { list-style: none; padding: 0; display: grid; gap: 12px; }
+ul.features li { background: var(--card); border-radius: 16px; padding: 14px 16px; display: flex; gap: 14px; align-items: flex-start; }
+ul.features svg { flex: none; color: var(--primary); margin-top: 3px; }
+ol { padding-left: 22px; }
+label { display: grid; gap: 6px; font-weight: 700; margin-bottom: 14px; }
+input { font: inherit; padding: 12px 14px; border-radius: 12px; border: 1.5px solid transparent; background: var(--raised); color: var(--ink); min-height: 48px; }
+input:focus { outline: none; border-color: var(--primary); }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 55%, transparent); outline-offset: 2px; }
+.msg { font-weight: 700; margin-top: 14px; }
+.msg.error { color: var(--danger); }
+.msg.ok { color: var(--primary); }
+.todo { background: color-mix(in srgb, var(--pencil) 35%, transparent); padding: 0 6px; border-radius: 6px; font-weight: 800; }
+footer { border-top: 1px solid var(--line); margin-top: 48px; padding-top: 20px; font-size: 15px; color: var(--soft); display: flex; flex-wrap: wrap; gap: 8px 20px; }
+footer a { font-weight: 700; }

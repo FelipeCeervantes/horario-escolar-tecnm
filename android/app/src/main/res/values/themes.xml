@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- La ventana abre con el mismo fondo que la app: sin destello blanco al iniciar (se notaba en modo oscuro). -->
+    <style name="Tema" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/papel</item>
+    </style>
+</resources>

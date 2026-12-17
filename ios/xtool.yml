@@ -1,0 +1,8 @@
+version: 1
+bundleID: com.example.HorarioEscolar
+product: Horario
+infoPath: Horario-Info.plist
+iconPath: Resources/icon.png
+extensions:
+  - product: HorarioWidget
+    infoPath: HorarioWidget-Info.plist

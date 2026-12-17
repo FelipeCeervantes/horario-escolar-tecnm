@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fondo "pizarrón" en modo oscuro. -->
+    <color name="papel">#141B18</color>
+</resources>

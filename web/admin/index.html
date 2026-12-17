@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horario Escolar · Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+  /* "Papel y pizarrón": los mismos colores que las apps. Fondos suaves, nada de blanco ni negro puro. */
+  :root {
+    --paper:#f3f6f4; --card:#ffffff; --raised:#e7edea; --ink:#1d2925; --soft:#56665f; --line:#dce3df;
+    --primary:#2d6a5a; --on-primary:#ffffff; --pencil:#e2b13c; --danger:#b9483a;
+    --radius:18px; --shadow:0 1px 2px rgba(29,41,37,.06), 0 4px 16px rgba(29,41,37,.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper:#141b18; --card:#1e2723; --raised:#28332e; --ink:#e2e9e5; --soft:#9fb0a8; --line:#33403a;
+            --primary:#7fc6b0; --on-primary:#0f1f1a; --pencil:#e8be57; --danger:#e58c7c; --shadow:none; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 Nunito, system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--paper); color:var(--ink); }
+  h2 { font-size:19px; font-weight:800; margin:0 0 12px; }
+  p { margin:0 0 12px; }
+  .muted { color:var(--soft); font-size:14px; }
+  a { color:var(--primary); }
+
+  /* Distribución: barra lateral en computadora, barra superior en celular */
+  #app:not([hidden]) { display:grid; grid-template-columns:248px 1fr; min-height:100vh; }
+  .side { position:sticky; top:0; height:100vh; display:flex; flex-direction:column; gap:20px; padding:24px 16px; border-right:1px solid var(--line); }
+  .brand { display:flex; gap:12px; align-items:center; padding:0 8px; }
+  .brand b { display:block; font-weight:800; }
+  .brand small { color:var(--soft); font-size:13px; }
+  .mark { width:40px; height:40px; border-radius:12px; background:var(--primary); color:var(--on-primary); display:grid; place-items:center; flex:none; }
+  nav { display:flex; flex-direction:column; gap:2px; flex:1; }
+  nav button { display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:transparent; border:0; color:var(--soft);
+               padding:10px 12px; border-radius:12px; font-weight:700; min-height:44px; }
+  nav button svg { flex:none; }
+  nav button:hover { background:var(--raised); color:var(--ink); }
+  nav button.on, nav button.on:hover { background:var(--primary); color:var(--on-primary); }
+  main { padding:32px; max-width:1080px; width:100%; }
+  @media (max-width: 860px) {
+    #app:not([hidden]) { grid-template-columns:1fr; grid-template-rows:auto 1fr; }
+    .side { height:auto; flex-direction:row; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 16px;
+            border-right:0; border-bottom:1px solid var(--line); background:var(--paper); z-index:2; }
+    .brand { flex:1; padding:0; }
+    nav { order:3; flex-direction:row; overflow-x:auto; flex-basis:100%; gap:6px; scrollbar-width:none; }
+    nav button { width:auto; white-space:nowrap; }
+    main { padding:20px 16px; }
+  }
+
+  .card { background:var(--card); border-radius:var(--radius); padding:22px; margin-bottom:18px; box-shadow:var(--shadow); }
+
+  /* Controles */
+  input, select, button { font:inherit; color:var(--ink); }
+  input, select { background:var(--raised); border:1.5px solid transparent; border-radius:12px; padding:10px 12px; min-height:44px; }
+  input:focus, select:focus { outline:none; border-color:var(--primary); }
+  button { cursor:pointer; border-radius:12px; padding:10px 14px; min-height:40px; border:1.5px solid var(--line); background:var(--card);
+           font-weight:700; transition:background .15s, border-color .15s, opacity .15s; }
+  button:hover { background:var(--raised); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.primary { background:var(--primary); border-color:var(--primary); color:var(--on-primary); }
+  button.primary:hover { opacity:.9; background:var(--primary); }
+  button.danger { color:var(--danger); border-color:transparent; background:transparent; }
+  button.danger:hover { background:color-mix(in srgb, var(--danger) 12%, transparent); }
+  :focus-visible { outline:3px solid color-mix(in srgb, var(--primary) 55%, transparent); outline-offset:2px; }
+  form.row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  label { color:var(--soft); font-size:14px; font-weight:700; display:inline-flex; gap:8px; align-items:center; }
+
+  /* Tablas */
+  .wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; margin-top:8px; }
+  th, td { text-align:left; padding:12px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--soft); font-weight:700; font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  tbody tr:hover td { background:color-mix(in srgb, var(--raised) 45%, transparent); }
+  tbody tr:last-child td { border-bottom:0; }
+  td select { min-height:38px; padding:6px 10px; }
+  .pill { display:inline-flex; gap:6px; align-items:center; padding:4px 10px; border-radius:99px; background:var(--raised); font-size:14px; margin:3px 6px 3px 0; }
+  .pill a { color:var(--soft); text-decoration:none; font-weight:800; }
+  .pill a:hover { color:var(--danger); }
+  .code { font-family:ui-monospace, Consolas, monospace; font-weight:800; letter-spacing:2px; background:var(--raised); padding:3px 8px; border-radius:8px; }
+
+  /* Login */
+  #login { max-width:420px; margin:10vh auto; }
+  #login .mark { width:56px; height:56px; border-radius:16px; margin-bottom:16px; }
+  #login h2 { font-size:24px; margin-bottom:2px; }
+  #login form { display:grid; gap:14px; margin-top:20px; }
+  #login label { display:grid; gap:6px; color:var(--ink); }
+  #login input, #login button { width:100%; }
+  #login button { min-height:48px; }
+
+  #msg { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--paper);
+         padding:12px 18px; border-radius:14px; display:none; max-width:90%; font-weight:700; box-shadow:0 8px 24px rgba(0,0,0,.2); }
+
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+
+  /* Hoja para imprimir QR: una por aula */
+  #print { display:none; }
+  @media print {
+    body > *:not(#print) { display:none !important; }
+    #print { display:block; }
+    .qrpage { page-break-after:always; text-align:center; padding-top:60px; font-family:Nunito, sans-serif; color:#000; }
+    .qrpage h1 { font-size:48px; margin:0 0 30px; }
+    .qrpage img { width:420px; height:420px; image-rendering:pixelated; }
+  }
+</style>
+</head>
+<body>
+
+<section id="login" class="card" hidden>
+  <div class="mark"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></div>
+  <h2>Horario Escolar</h2>
+  <p class="muted">Administración · TecNM Tlajomulco</p>
+  <form id="loginForm">
+    <label>Correo institucional<input id="email" type="email" placeholder="tucorreo@tlajomulco.tecnm.mx" required autocomplete="username"></label>
+    <label>Contraseña<input id="password" type="password" required autocomplete="current-password"></label>
+    <button class="primary">Entrar</button>
+  </form>
+  <p class="muted" id="loginMsg" role="alert" style="margin-top:12px"></p>
+</section>
+
+<div id="app" hidden>
+  <aside class="side">
+    <div class="brand">
+      <div class="mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></div>
+      <div><b>Horario Escolar</b><small>Administración</small></div>
+    </div>
+    <nav id="tabs" aria-label="Secciones"></nav>
+    <button id="logout">Cerrar sesión</button>
+  </aside>
+  <main id="view"></main>
+</div>
+
+<div id="print"></div>
+<div id="msg" role="status"></div>
+
+<script>
+// Supabase > Project Settings > API (los mismos que en las apps).
+const SUPABASE_URL = "https://TU-PROYECTO.supabase.co";
+const SUPABASE_KEY = "TU-ANON-KEY";
+
+// Los enlaces de los correos de Supabase (confirmar cuenta, cambiar contraseña) abren esta página.
+// Se lee antes de crear el cliente porque el cliente limpia la URL.
+const linkType = new URLSearchParams(location.hash.slice(1)).get("type");
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const DIAS = ["", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+const COLORES = ["Azul", "Verde", "Naranja", "Rosa", "Morado", "Turquesa", "Rojo", "Índigo"];
+const hm = (t) => t.slice(0, 5);
+
+function toast(text) {
+  const m = $("#msg"); m.textContent = text; m.style.display = "block";
+  clearTimeout(toast.t); toast.t = setTimeout(() => (m.style.display = "none"), 3500);
+}
+
+/** Corre una consulta de Supabase y avisa si falla. */
+async function q(promise) {
+  const { data, error } = await promise;
+  if (error) {
+    // Sin sesión válida los permisos bloquean todo: mejor pedir entrar otra vez que mostrar listas vacías.
+    if (error.code === "42501" || error.code === "PGRST301" || /JWT|row-level security/i.test(error.message)) {
+      await sb.auth.signOut();
+      showLogin("Tu sesión terminó. Vuelve a entrar.");
+    } else if (error.code === "23503") {
+      // Llave foránea: algo todavía usa lo que se quiere borrar.
+      toast("No se puede borrar porque todavía hay clases que lo usan. Bórralas o cámbialas primero en Clases.");
+    } else if (error.code === "23505") {
+      toast("Ya existe uno con ese nombre o código.");
+    } else {
+      toast(error.message);
+    }
+    throw error;
+  }
+  return data;
+}
+
+// Si la sesión se cierra o vence (por ejemplo, desde otro dispositivo), regresar al login en vez de quedarse "vacío".
+sb.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_OUT" && !$("#app").hidden) showLogin("Tu sesión terminó. Vuelve a entrar.");
+});
+
+function randomCode(n, chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789") {
+  const b = crypto.getRandomValues(new Uint8Array(n));
+  return [...b].map((x) => chars[x % chars.length]).join("");
+}
+const randomToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+// ---------- Sesión ----------
+
+async function start() {
+  if (linkType === "signup") {
+    await sb.auth.signOut();
+    return showLogin("✅ Correo confirmado. Ya puedes entrar en la app Horario Escolar.");
+  }
+  if (linkType === "recovery") return showRecovery();
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return showLogin();
+  const [me] = await q(sb.from("perfiles").select("nombre,rol").eq("id", session.user.id));
+  if (me?.rol !== "admin") {
+    await sb.auth.signOut();
+    return showLogin("Esa cuenta no es de administrador.");
+  }
+  $("#login").hidden = true; $("#app").hidden = false;
+  showTab(location.hash.slice(1) || "usuarios");
+}
+
+function showLogin(text = "") {
+  $("#app").hidden = true; $("#login").hidden = false; $("#loginMsg").textContent = text;
+}
+
+$("#loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const { error } = await sb.auth.signInWithPassword({ email: $("#email").value.trim(), password: $("#password").value });
+  if (error) return showLogin(error.message === "Invalid login credentials" ? "Correo o contraseña incorrectos" : error.message);
+  start();
+};
+$("#logout").onclick = async () => { await sb.auth.signOut(); showLogin(); };
+
+function showRecovery() {
+  $("#app").hidden = true; $("#login").hidden = false;
+  $("#login").innerHTML = `<h2>Nueva contraseña</h2>
+    <form id="newPass">
+      <label>Nueva contraseña<input name="p" type="password" minlength="8" placeholder="Mínimo 8 caracteres" required autocomplete="new-password"></label>
+      <label>Confirmar contraseña<input name="p2" type="password" minlength="8" placeholder="Escríbela otra vez" required autocomplete="new-password"></label>
+      <button class="primary">Guardar</button>
+    </form><p class="muted" id="loginMsg" role="alert"></p>`;
+  $("#newPass").onsubmit = async (e) => {
+    e.preventDefault();
+    if (e.target.p.value !== e.target.p2.value) return ($("#loginMsg").textContent = "Las contraseñas no coinciden.");
+    const { error } = await sb.auth.updateUser({ password: e.target.p.value });
+    if (error) return ($("#loginMsg").textContent = error.message);
+    await sb.auth.signOut();
+    $("#login").innerHTML = "<h2>Listo</h2><p>Ya puedes entrar en la app con tu nueva contraseña.</p>";
+  };
+}
+
+// ---------- Pestañas ----------
+
+const TABS = { usuarios: "Usuarios", aulas: "Aulas", materias: "Materias", grupos: "Grupos", clases: "Clases", asistencias: "Asistencias" };
+// Íconos de trazo (estilo Lucide), uno por sección.
+const ICONS = {
+  usuarios: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M22 11h-6"/>',
+  aulas: '<path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"/><path d="M9 21v-4h6v4M9 7h1M14 7h1M9 11h1M14 11h1"/>',
+  materias: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  grupos: '<circle cx="9" cy="7" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M15 20a4 4 0 0 1 7-2.6"/>',
+  clases: '<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18M8 14h3M8 18h6"/>',
+  asistencias: '<path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="m8 12 3 3 5-6"/>',
+};
+const icon = (k) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+$("#tabs").innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}">${icon(k)}<span>${v}</span></button>`).join("");
+$("#tabs").onclick = (e) => { const b = e.target.closest("button"); if (b?.dataset.tab) showTab(b.dataset.tab); };
+
+function showTab(tab) {
+  if (!TABS[tab]) tab = "usuarios";
+  location.hash = tab;
+  document.querySelectorAll("#tabs button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.tab === tab);
+    b.toggleAttribute("aria-current", b.dataset.tab === tab);
+  });
+  $("#view").innerHTML = '<div class="card muted">Cargando…</div>';
+  sb.auth.getSession().then(({ data }) => {
+    if (!data.session) return showLogin("Tu sesión terminó. Vuelve a entrar.");
+    views[tab]().catch(() => {});
+  });
+}
+
+const views = {};
+
+// Usuarios: todos se registran como alumno; aquí se sube a maestro o admin.
+views.usuarios = async () => {
+  const users = await q(sb.from("perfiles").select("id,nombre,rol,num_control,creado").order("nombre"));
+  $("#view").innerHTML = `
+    <div class="card"><h2>Usuarios (${users.length})</h2>
+      <p class="muted">Cada quien se registra en la app con su correo institucional. Aquí cambias a maestro a quien corresponda.</p>
+      <input id="filter" placeholder="Buscar…" style="width:100%;margin-bottom:10px">
+      <div class="wrap"><table><thead><tr><th>Nombre</th><th>No. control</th><th>Rol</th></tr></thead><tbody>
+      ${users.map((u) => `<tr data-name="${esc(u.nombre.toLowerCase())}"><td>${esc(u.nombre)}</td><td>${esc(u.num_control ?? "")}</td>
+        <td><select data-id="${u.id}">${["alumno", "maestro", "admin"].map((r) => `<option ${r === u.rol ? "selected" : ""}>${r}</option>`).join("")}</select></td></tr>`).join("")}
+      </tbody></table></div></div>`;
+  $("#filter").oninput = (e) => document.querySelectorAll("tbody tr").forEach((tr) => (tr.hidden = !tr.dataset.name.includes(e.target.value.toLowerCase())));
+  $("#view").onchange = async (e) => {
+    if (!e.target.dataset.id) return;
+    await q(sb.from("perfiles").update({ rol: e.target.value }).eq("id", e.target.dataset.id));
+    toast("Rol actualizado");
+  };
+};
+
+// Aulas: cada una con su QR para imprimir y pegar en el salón.
+views.aulas = async () => {
+  const aulas = await q(sb.from("aulas").select("id,nombre,aula_qr(token)").order("nombre"));
+  $("#view").innerHTML = `
+    <div class="card"><h2>Nueva aula</h2>
+      <form class="row" id="add"><input name="nombre" placeholder="Edificio A - 12" required><button class="primary">Agregar</button></form></div>
+    <div class="card"><h2>Aulas (${aulas.length})</h2>
+      <p class="muted">Imprime el QR y pégalo en el salón. Si alguien lo copia, genera uno nuevo (el viejo deja de servir).</p>
+      <button id="printAll" ${aulas.length ? "" : "disabled"}>Imprimir todos los QR</button>
+      <table><tbody>${aulas.map((a) => `<tr><td>${esc(a.nombre)}</td><td style="text-align:right">
+        <button data-print="${a.id}">Imprimir QR</button> <button data-renew="${a.id}">Nuevo QR</button>
+        <button class="danger" data-del="${a.id}">Borrar</button></td></tr>`).join("")}</tbody></table></div>`;
+  $("#add").onsubmit = async (e) => {
+    e.preventDefault();
+    const [a] = await q(sb.from("aulas").insert({ nombre: e.target.nombre.value.trim() }).select());
+    await q(sb.from("aula_qr").insert({ aula_id: a.id }));
+    views.aulas();
+  };
+  $("#printAll").onclick = () => printQR(aulas);
+  $("#view").onclick = async (e) => {
+    const { print, renew, del } = e.target.dataset;
+    if (print) printQR(aulas.filter((a) => a.id === print));
+    if (renew && confirm("El QR impreso actual dejará de funcionar. ¿Generar uno nuevo?")) {
+      await q(sb.from("aula_qr").upsert({ aula_id: renew, token: randomToken() }));
+      toast("QR nuevo generado; vuelve a imprimirlo"); views.aulas();
+    }
+    if (del) {
+      // Avisar antes si hay horarios en esa aula: se quedan sin aula y sin poder registrar entrada por QR.
+      const { count } = await sb.from("bloques").select("id", { count: "exact", head: true }).eq("aula_id", del);
+      const msg = count
+        ? `Esta aula se usa en ${count} horario${count === 1 ? "" : "s"} de clase. Si la borras, esas clases se quedan sin aula y nadie podrá registrar entrada con QR hasta que les asignes otra. ¿Borrarla?`
+        : "¿Borrar esta aula?";
+      if (confirm(msg)) { await q(sb.from("aulas").delete().eq("id", del)); toast("Aula borrada"); views.aulas(); }
+    }
+  };
+};
+
+async function printQR(aulas) {
+  // Supabase puede regresar aula_qr como objeto o como lista de uno.
+  const conToken = aulas.map((a) => ({ ...a, token: [a.aula_qr].flat()[0]?.token })).filter((a) => a.token);
+  if (conToken.length < aulas.length) toast("Hay aulas sin QR: dales «Nuevo QR» primero");
+  $("#print").innerHTML = conToken.map((a) => {
+    const qr = qrcode(0, "M");
+    qr.addData(`horarioescolar://asistencia?t=${a.token}`);
+    qr.make();
+    return `<div class="qrpage"><h1>${esc(a.nombre)}</h1><img src="${qr.createDataURL(10, 2)}"><p>Maestros: escanear con la app Horario Escolar al entrar</p></div>`;
+  }).join("");
+  // Esperar a que las imágenes estén listas o salen en blanco en la hoja.
+  await Promise.all([...document.querySelectorAll("#print img")].map((i) => i.decode().catch(() => {})));
+  if (conToken.length) window.print();
+}
+
+views.materias = async () => {
+  const materias = await q(sb.from("materias").select("*").order("nombre"));
+  $("#view").innerHTML = `
+    <div class="card"><h2>Nueva materia</h2>
+      <form class="row" id="add"><input name="clave" placeholder="Clave (opcional)"><input name="nombre" placeholder="Nombre" required>
+      <button class="primary">Agregar</button></form></div>
+    <div class="card"><h2>Materias (${materias.length})</h2><table><tbody>
+      ${materias.map((m) => `<tr><td>${m.clave ? `<span class="code">${esc(m.clave)}</span>` : ""}</td><td>${esc(m.nombre)}</td>
+        <td style="text-align:right"><button class="danger" data-del="${m.id}">Borrar</button></td></tr>`).join("")}</tbody></table></div>`;
+  $("#add").onsubmit = async (e) => {
+    e.preventDefault();
+    await q(sb.from("materias").insert({ clave: e.target.clave.value.trim() || null, nombre: e.target.nombre.value.trim() }));
+    views.materias();
+  };
+  $("#view").onclick = async (e) => {
+    if (e.target.dataset.del && confirm("¿Borrar esta materia?")) { await q(sb.from("materias").delete().eq("id", e.target.dataset.del)); views.materias(); }
+  };
+};
+
+// Grupos: el código es lo que el alumno escribe en la app para cargar su horario.
+views.grupos = async () => {
+  const grupos = await q(sb.from("grupos").select("*").order("periodo", { ascending: false }).order("nombre"));
+  // Candidatos a jefe de grupo: los alumnos inscritos en alguna clase de cada grupo.
+  const alumnos = await Promise.all(grupos.map((g) => q(sb.rpc("alumnos_del_grupo", { p_grupo: g.id }))));
+  const jefe = (g, i) => `<select data-jefe="${g.id}"><option value="">Sin jefe</option>${alumnos[i].map((a) =>
+    `<option value="${a.id}" ${a.id === g.jefe_id ? "selected" : ""}>${esc(a.nombre)}${a.num_control ? ` (${esc(a.num_control)})` : ""}</option>`).join("")}</select>`;
+  $("#view").innerHTML = `
+    <div class="card"><h2>Nuevo grupo</h2>
+      <form class="row" id="add"><input name="nombre" placeholder="5A ISC" required><input name="periodo" placeholder="AGO-DIC 2026" required>
+      <button class="primary">Agregar</button></form><p class="muted">El código se genera solo.</p></div>
+    <div class="card"><h2>Grupos (${grupos.length})</h2><table><thead><tr><th>Grupo</th><th>Periodo</th><th>Código para alumnos</th><th>Jefe de grupo</th><th></th></tr></thead><tbody>
+      ${grupos.map((g, i) => `<tr><td>${esc(g.nombre)}</td><td>${esc(g.periodo)}</td><td><span class="code">${esc(g.codigo)}</span></td><td>${jefe(g, i)}</td>
+        <td style="text-align:right"><button data-renew="${g.id}">Nuevo código</button> <button class="danger" data-del="${g.id}">Borrar</button></td></tr>`).join("")}
+      </tbody></table>
+      <p class="muted">El jefe de grupo puede mandar avisos y votaciones a su grupo desde la app. No puede cancelar clases.</p></div>`;
+  $("#view").onchange = async (e) => {
+    const id = e.target.dataset.jefe;
+    if (id) { await q(sb.from("grupos").update({ jefe_id: e.target.value || null }).eq("id", id)); toast("Jefe de grupo guardado"); }
+  };
+  $("#add").onsubmit = async (e) => {
+    e.preventDefault();
+    await q(sb.from("grupos").insert({ nombre: e.target.nombre.value.trim(), periodo: e.target.periodo.value.trim(), codigo: randomCode(6) }));
+    views.grupos();
+  };
+  $("#view").onclick = async (e) => {
+    const { renew, del } = e.target.dataset;
+    if (renew) { await q(sb.from("grupos").update({ codigo: randomCode(6) }).eq("id", renew)); views.grupos(); }
+    if (del && confirm("¿Borrar el grupo con todas sus clases?")) { await q(sb.from("grupos").delete().eq("id", del)); views.grupos(); }
+  };
+};
+
+// Clases: materia + grupo + maestro, y sus bloques (día, hora, aula).
+views.clases = async () => {
+  const [clases, materias, grupos, maestros, aulas] = await Promise.all([
+    q(sb.from("clases").select("id,color,materia:materias(nombre),grupo:grupos(nombre,periodo),maestro:perfiles!maestro_id(nombre),bloques(id,dia,inicio,fin,aula:aulas(nombre))")),
+    q(sb.from("materias").select("id,nombre").order("nombre")),
+    q(sb.from("grupos").select("id,nombre,periodo").order("nombre")),
+    q(sb.from("perfiles").select("id,nombre").eq("rol", "maestro").order("nombre")),
+    q(sb.from("aulas").select("id,nombre").order("nombre")),
+  ]);
+  clases.sort((a, b) => (a.grupo?.nombre + a.materia.nombre).localeCompare(b.grupo?.nombre + b.materia.nombre));
+  const opts = (list, label = (x) => x.nombre) => list.map((x) => `<option value="${x.id}">${esc(label(x))}</option>`).join("");
+
+  $("#view").innerHTML = `
+    <div class="card"><h2>Nueva clase</h2>
+      <form class="row" id="add">
+        <select name="materia" required><option value="">Materia…</option>${opts(materias)}</select>
+        <select name="grupo" required><option value="">Grupo…</option>${opts(grupos, (g) => `${g.nombre} (${g.periodo})`)}</select>
+        <select name="maestro"><option value="">Maestro…</option>${opts(maestros)}</select>
+        <select name="color">${COLORES.map((c, i) => `<option value="${i}">${c}</option>`).join("")}</select>
+        <button class="primary">Agregar</button></form>
+      ${maestros.length ? "" : '<p class="muted">No hay maestros todavía: cambia el rol de alguien en Usuarios.</p>'}</div>
+    <div class="card"><h2>Clases (${clases.length})</h2><div class="wrap"><table>
+      <thead><tr><th>Clase</th><th>Maestro</th><th>Horario</th></tr></thead><tbody>
+      ${clases.map((c) => `<tr><td><b>${esc(c.materia.nombre)}</b><br><span class="muted">${esc(c.grupo?.nombre)} · ${esc(c.grupo?.periodo)}</span><br>
+          <button class="danger" data-del="${c.id}">Borrar clase</button></td>
+        <td><select data-teacher="${c.id}"><option value="">—</option>${maestros.map((m) => `<option value="${m.id}" ${m.nombre === c.maestro?.nombre ? "selected" : ""}>${esc(m.nombre)}</option>`).join("")}</select></td>
+        <td>${c.bloques.sort((a, b) => a.dia - b.dia || a.inicio.localeCompare(b.inicio)).map((b) =>
+            `<span class="pill">${DIAS[b.dia]} ${hm(b.inicio)}–${hm(b.fin)} ${esc(b.aula?.nombre ?? "")} <a href="#" data-delblock="${b.id}" title="Quitar">✕</a></span>`).join("")}
+          <form class="row" data-block="${c.id}" style="margin-top:6px">
+            <select name="dia">${DIAS.slice(1).map((d, i) => `<option value="${i + 1}">${d}</option>`).join("")}</select>
+            <input name="inicio" type="time" value="07:00" required><input name="fin" type="time" value="08:00" required>
+            <select name="aula"><option value="">Aula…</option>${opts(aulas)}</select><button>+ Bloque</button></form></td></tr>`).join("")}
+      </tbody></table></div></div>`;
+
+  $("#add").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    await q(sb.from("clases").insert({ materia_id: f.materia.value, grupo_id: f.grupo.value, maestro_id: f.maestro.value || null, color: +f.color.value }));
+    views.clases();
+  };
+  $("#view").onsubmit = async (e) => {
+    const id = e.target.dataset.block;
+    if (!id) return;
+    e.preventDefault();
+    const f = e.target;
+    if (f.fin.value <= f.inicio.value) return toast("La hora de fin debe ser después del inicio");
+    await q(sb.from("bloques").insert({ clase_id: id, dia: +f.dia.value, inicio: f.inicio.value, fin: f.fin.value, aula_id: f.aula.value || null }));
+    views.clases();
+  };
+  $("#view").onchange = async (e) => {
+    const id = e.target.dataset.teacher;
+    if (id) { await q(sb.from("clases").update({ maestro_id: e.target.value || null }).eq("id", id)); toast("Maestro asignado"); }
+  };
+  $("#view").onclick = async (e) => {
+    const { del, delblock } = e.target.dataset;
+    if (delblock) { e.preventDefault(); await q(sb.from("bloques").delete().eq("id", delblock)); views.clases(); }
+    if (del && confirm("¿Borrar la clase? Se borran sus bloques, avisos y tareas.")) { await q(sb.from("clases").delete().eq("id", del)); views.clases(); }
+  };
+};
+
+// Asistencias: solo la hora del escaneo. Las reglas (a tiempo / retardo / falta) se definen después con el profesor.
+views.asistencias = async () => {
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+  const hace7 = new Date(Date.now() - 7 * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+  const maestros = await q(sb.from("perfiles").select("id,nombre").eq("rol", "maestro").order("nombre"));
+  $("#view").innerHTML = `
+    <div class="card"><h2>Asistencias de maestros</h2>
+      <form class="row" id="filtro">
+        <label>Desde <input name="desde" type="date" value="${hace7}"></label>
+        <label>Hasta <input name="hasta" type="date" value="${hoy}"></label>
+        <select name="maestro"><option value="">Todos los maestros</option>${maestros.map((m) => `<option value="${m.id}">${esc(m.nombre)}</option>`).join("")}</select>
+        <button class="primary">Ver</button> <button type="button" id="csv">Exportar a Excel (CSV)</button></form>
+      <p class="muted">Las reglas de tolerancia (a tiempo / retardo / falta) están pendientes de definir; por ahora se muestra la hora de escaneo y los minutos respecto al inicio.</p>
+      <div class="wrap" id="tabla"></div></div>`;
+
+  let rows = [];
+  const load = async () => {
+    const f = $("#filtro");
+    let query = sb.from("asistencias")
+      .select("fecha,escaneado,maestro:perfiles!maestro_id(nombre),bloque:bloques(inicio,fin,aula:aulas(nombre),clase:clases(materia:materias(nombre),grupo:grupos(nombre)))")
+      .gte("fecha", f.desde.value).lte("fecha", f.hasta.value).order("fecha", { ascending: false }).order("escaneado", { ascending: false });
+    if (f.maestro.value) query = query.eq("maestro_id", f.maestro.value);
+    rows = (await q(query)).map((a) => {
+      const hora = new Date(a.escaneado).toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit", hour12: false });
+      const [h, m] = hora.split(":").map(Number), [ih, im] = a.bloque.inicio.split(":").map(Number);
+      return { fecha: a.fecha, maestro: a.maestro?.nombre ?? "", materia: a.bloque.clase.materia.nombre, grupo: a.bloque.clase.grupo?.nombre ?? "",
+               aula: a.bloque.aula?.nombre ?? "", inicio: hm(a.bloque.inicio), escaneo: hora, minutos: h * 60 + m - (ih * 60 + im) };
+    });
+    $("#tabla").innerHTML = rows.length ? `<table><thead><tr><th>Fecha</th><th>Maestro</th><th>Clase</th><th>Aula</th><th>Inicio</th><th>Escaneó</th><th>Min.</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td>${r.fecha}</td><td>${esc(r.maestro)}</td><td>${esc(r.materia)} · ${esc(r.grupo)}</td><td>${esc(r.aula)}</td>
+        <td>${r.inicio}</td><td>${r.escaneo}</td><td>${r.minutos > 0 ? "+" : ""}${r.minutos}</td></tr>`).join("")}</tbody></table>`
+      : '<p class="muted">Sin registros en ese rango.</p>';
+  };
+  $("#filtro").onsubmit = (e) => { e.preventDefault(); load(); };
+  $("#csv").onclick = () => {
+    const head = ["fecha", "maestro", "materia", "grupo", "aula", "inicio", "escaneo", "minutos"];
+    const csv = [head.join(","), ...rows.map((r) => head.map((k) => `"${String(r[k]).replace(/"/g, '""')}"`).join(","))].join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" }));   // BOM para que Excel lea acentos
+    a.download = `asistencias_${$("#filtro").desde.value}_${$("#filtro").hasta.value}.csv`;
+    a.click();
+  };
+  load();
+};
+
+start();
+</script>
+</body>
+</html>

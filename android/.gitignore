@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+# Llave de firma: secreta, se respalda aparte
+keystore.properties
+*.jks

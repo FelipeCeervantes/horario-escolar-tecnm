@@ -1,0 +1,61 @@
+# --- Secretos: NUNCA se suben (se respaldan aparte) ---
+*.jks
+*.keystore
+keystore.properties
+local.properties
+google-services.json
+.env
+*.env
+ff.env
+
+# --- Compilados y descargas ---
+*.apk
+*.aab
+build/
+.gradle/
+.kotlin/
+.idea/
+*.iml
+ios/xtool/
+.build/
+.swiftpm/
+node_modules/
+.netlify/
+
+# --- Respaldos completos (ya están en esta carpeta y en la nube aparte) ---
+respaldo-*/
+
+# --- Video: se suben las escenas y guiones; no los audios, videos ni capturas ---
+*.mp4
+*.mov
+*.wav
+*.mp3
+*.m4a
+.hyperframes/
+video/**/snaps*/
+video/**/respaldo-*/
+video/**/chk.json
+video/**/chk.err
+video/**/render.log
+video/**/transcribe.err
+video/**/transcript*.json
+video/**/assets/voz/t_*.json
+video/**/assets/voz/transcript.json
+
+# --- Documentos generados (PDF) ---
+*.pdf
+
+# --- Sistema ---
+.DS_Store
+Thumbs.db
+desktop.ini
+video/**/.thumbnails/
+video/**/.frame*
+video/**/*.png
+!video/**/assets/img/*.png
+video/**/.waveform-cache/
+
+# Registros temporales de los videos (render y revisión)
+video/*/render*.log
+video/*/chk.json
+video/*/chk.err
